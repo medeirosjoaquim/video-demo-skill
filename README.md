@@ -12,6 +12,8 @@ Full showcase: [`demos/showcase.mp4`](demos/showcase.mp4) — made by [`examples
 
 - **Real commands, real clicks.** Commands are typed on screen and actually run in bash, and their output streams in.
   Clicks in the browser pane really click.
+- **A real terminal too.** `s.tty()` runs interactive and full-screen programs (prompts, REPLs, `vim`, `htop`,
+  `less`, agent CLIs) in a pseudo-terminal rendered by xterm.js, driven with keystrokes.
 - **Narration and callouts:** a caption bar, title cards, yellow text highlights, red boxes with labels, a visible
   cursor dot, a live UTC clock, and a click counter.
 - **Secrets masked:** any env var that looks like a secret (`*TOKEN*`, `*SECRET*`, `*API_KEY*`, …) shows as
@@ -23,7 +25,7 @@ Full showcase: [`demos/showcase.mp4`](demos/showcase.mp4) — made by [`examples
 
 ## Requirements
 
-Node ≥ 18, ffmpeg/ffprobe, and Google Chrome or Chromium (or `npx playwright install chromium`).
+Node ≥ 18, ffmpeg/ffprobe, python3 (for `s.tty()`), and Google Chrome or Chromium (or `npx playwright install chromium`).
 
 ```bash
 scripts/setup.sh        # installs playwright-core, checks Chrome + ffmpeg
@@ -67,13 +69,14 @@ Full API and options: [`references/api.md`](references/api.md).
 | [`examples/terminal-demo.mjs`](examples/terminal-demo.mjs) | [`demos/example-terminal.mp4`](demos/example-terminal.mp4) |
 | [`examples/split-demo.mjs`](examples/split-demo.mjs) | [`demos/example-split.mp4`](demos/example-split.mp4) |
 | [`examples/web-demo.mjs`](examples/web-demo.mjs) | [`demos/example-web.mp4`](demos/example-web.mp4) |
+| [`examples/tty-demo.mjs`](examples/tty-demo.mjs) | [`demos/example-tty.mp4`](demos/example-tty.mp4) |
 
 Run any of them from the repo root: `node examples/showcase.mjs`.
 
 ## Evals
 
 ```bash
-npm test               # recorder evals: 9 fixture takes, about 60 checks, about 1 minute
+npm test               # recorder evals: 10 fixture takes, 74 checks, about 1 minute
 npm run eval:agent     # agent evals: real Claude Code sessions use the skill (costs tokens)
 ```
 
@@ -88,7 +91,7 @@ review every take's contact sheet before calling it done.
 ## Limits
 
 - The browser pane and `webrec` pages are **not** masked, so don't film pages that show secrets.
-- Interactive/TUI programs (vim, htop, prompts) don't work in `run()`.
+- In `s.tty()`, secrets are masked in the terminal stream as it is drawn (best effort, see `references/api.md`).
 - Native (non-web) desktop apps aren't covered.
 - Videos are silent. Add a voice-over or music with ffmpeg.
 

@@ -18,6 +18,7 @@ Paths below are relative to this skill's folder (`~/.agents/skills/demo-videos`)
 ~/.agents/skills/demo-videos/scripts/setup.sh   # npm install playwright-core, checks Chrome + ffmpeg
 ```
 
+Needs Node, ffmpeg, and `python3` (for `tty()`'s pseudo-terminal; Linux/macOS).
 Chrome is found at `$CHROME_PATH`, `/usr/bin/google-chrome`, Chromium, or Playwright's `~/.cache/ms-playwright`.
 Run `npx playwright install chromium` if there is none.
 
@@ -26,6 +27,7 @@ Run `npx playwright install chromium` if there is none.
 | What to show | Use | Looks like |
 |---|---|---|
 | CLI commands, scripts, logs, API calls | `scripts/stage.mjs`, layout `term` | header + terminal + caption bar |
+| Interactive or full-screen terminal programs: prompts, REPLs, `vim`, `htop`, `less`, agent CLIs | `stage.mjs`, `s.tty()` | a real terminal (PTY + xterm.js) in the same pane |
 | An app **and** the commands that drive/inspect it | `stage.mjs`, layout `split` (auto on `s.open()`) | browser pane (58%) + terminal |
 | A web app only, inside a framed browser with a fake address bar | `stage.mjs`, layout `browser` | browser pane full width |
 | A real site full-screen, incl. sites you must be signed in to | `scripts/webrec.mjs` (+ `login.mjs` once) | the real page + overlay caption bar |
@@ -54,6 +56,20 @@ await record('01-install-and-run', 'Video 1 · Install and run', async (s) => {
 
 Then: `node videos/recorder/01-install-and-run.mjs` → prints `VIDEO <path>.mp4`.
 
+Interactive programs go through `s.tty()`. It runs them in a real pseudo-terminal and drives them with keystrokes.
+The patterns below are placeholders; record once, then match the program's real screen text (see its `screen`
+snapshots in the transcript):
+
+```js
+const t = await s.tty('copilot', { cwd: '/path/to/project' });  // types "$ copilot" at a prompt, then starts it
+await t.waitFor(/How can I help/, { timeout: 60000 });           // wait for the program's text (never the typed command)
+await t.type('add a --version flag to cli.js'); await t.press('Enter');
+await t.waitFor(/Done|Applied/, { timeout: 600000 });
+await t.box(/cli\.js/, 'the file it changed');
+await t.press('Ctrl+C'); await t.wait();                        // exit code; logs the final screen
+await s.run('git diff --stat');                                 // back to the scripted terminal automatically
+```
+
 Full method list (`run`, `type`, `comment`, `print`, `highlight`, `boxTerm`, `api`, `open`, `click`, `fill`, `box`,
 `skip`, `offCamera`, `waitFor`, …) and all options: **`references/api.md`**. Working examples: `examples/`.
 
@@ -64,7 +80,8 @@ Full method list (`run`, `type`, `comment`, `print`, `highlight`, `boxTerm`, `ap
 ```
 
 For a text check, record with `{ transcript: true }` (or `DEMO_TRANSCRIPT=1`): `<name>.transcript.txt` lists
-everything that went on screen, already masked. Grep it for secrets and for the output the take claims to show.
+everything that went on screen, including `tty()` screen snapshots as rendered. Grep it for secrets and for the output
+the take claims to show.
 
 Read the PNG. Check: text readable, highlights and boxes on the right thing, no secret visible, no stale caption,
 cut points clean, nothing stuck (a long run of identical frames = a stall). For a specific moment:
@@ -85,8 +102,12 @@ cut points clean, nothing stuck (a long run of identical frames = a stall). For 
 - **Cuts are labelled.** `skip()` leaves a "⏩ label" card, and `offCamera()`/`waitFor()` show a card while work happens
   off-screen; the waiting itself is cut. Say in the caption what was skipped.
 - **Captions persist** until the next `caption()`. Change or clear them (`caption('')`) when the scene changes.
-- Terminal output is plain text (colors and ANSI stripped; `FORCE_COLOR=0`, `NO_COLOR=1`). Interactive/TUI programs
-  (vim, htop, prompts waiting for input) don't work in `run()`; pipe input in or show the result instead.
+- `run()` output is plain text (colors and ANSI stripped; `FORCE_COLOR=0`, `NO_COLOR=1`) and has no keyboard. A
+  program that waits for input, or draws a full-screen UI, hangs or garbles there. Use `s.tty()` for it.
+- In `tty()`, always `waitFor()` something the program prints before typing or pressing keys, and end with `wait()`
+  (exit) or `close()`. Secrets are masked in the terminal stream as it is drawn, but this is best effort: a UI that
+  draws a secret one piece at a time with cursor moves can slip through. Its `screen` snapshots in the transcript
+  show exactly what was rendered, so grep them for secrets.
 - Each `run()` is a fresh `bash -c`: `cd` and `export` don't persist. Use `s.cd(dir)`, `s.env.FOO = 'x'`, or `&&`.
 - Long-running servers: start them from the take script with `child_process.spawn` (see `examples/split-demo.mjs`)
   or before recording; kill them in a `finally`.

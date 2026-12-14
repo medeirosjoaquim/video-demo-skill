@@ -169,6 +169,24 @@ const CASES = [
     },
   },
   {
+    name: 'tty', fixture: 'tty.mjs', timeout: 150,
+    check: ({ code, stderr }, dir) => {
+      const t = read(join(dir, 'tty.transcript.txt'));
+      const menu = t.match(/screen\s+\(menu\)\n([\s\S]*?)\n\[/)?.[1] ?? '';
+      return [
+        ['exit 0 (prompt, TUI, Ctrl+C, hand-back, waitFor failure verified in-take)', code === 0, stderr.slice(-500)],
+        ...videoChecks(join(dir, 'tty.mp4'), { min: 5, max: 60 }),
+        ['typed into an interactive prompt', /screen\s+\(final\)\n.*\n\s+Your name\? Ada\n\s+Hello, Ada!/.test(t), ''],
+        ['arrow key moved the TUI selection', /press\s+Down\n.*saw\s+\/> banana\//.test(t) && /> banana/.test(menu) && !/> apple/.test(menu), menu.trim().split('\n').join(' | ')],
+        ['secret drawn by curses is masked', /key: ••••••••/.test(menu) && !t.includes(SECRETS.EVAL_API_TOKEN), ''],
+        ['alternate screen restored on exit', /You picked: banana/.test(t), ''],
+        ['Ctrl+C reached the program (exit 130, no helper traceback)', /press\s+Ctrl\+C\n.*exit\s+130/.test(t) && !/Traceback/.test(t), ''],
+        ['tty highlight + box', /highlight \/> banana\/ -> 1 match/.test(t) && /box\s+masked on screen/.test(t), ''],
+        ['back to the scripted terminal', /stdout\s+back-to-script/.test(t), ''],
+      ];
+    },
+  },
+  {
     name: 'contact-sheet', after: 'terminal-basics',
     run: async (dir) => {
       const mp4 = join(OUT, 'terminal-basics', 'terminal-basics.mp4'); const png = join(dir, 'sheet.png');

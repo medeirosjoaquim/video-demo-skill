@@ -17,6 +17,7 @@ use the skill.
 | `proxy-framing` | the browser pane works with an app that sends `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, and a `Secure; SameSite=None` cookie, and uses localStorage. The address bar shows the real URL and clicks reach the app |
 | `wait-for` | `waitFor()` writes the request, resumes when the answer file appears, shows it, and the wait is cut |
 | `webrec-basics` | the overlay survives navigation, the click counter counts, `fill` types, `sameTab` keeps a `target=_blank` link in one tab, captions are masked |
+| `tty` | real terminal: typing into a `read` prompt, a full-screen curses app driven with arrow keys (application cursor mode), a secret drawn by curses masked on screen, alternate screen restored, Ctrl+C reaching the program (exit 130), `waitFor` ignoring the typed command line, hand-back to the scripted terminal, `waitFor` failing clearly |
 | `contact-sheet` | `contact-sheet.sh` writes a grid PNG of the expected size |
 
 Every video case also checks: H.264 yuv420p, 1440×900 at 25 fps, a duration range, and a middle frame that is not blank.

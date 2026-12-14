@@ -40,7 +40,9 @@ export function makeMasker(secrets = []) {
     for (const [k, v] of Object.entries(process.env)) if (SECRET_NAME.test(k) && v && v.length >= 6) out.add(v);
     return [...out].sort((a, b) => b.length - a.length);
   };
-  return (s) => vals().reduce((a, v) => a.split(v).join('••••••••'), String(s));
+  const mask = (s) => vals().reduce((a, v) => a.split(v).join('••••••••'), String(s));
+  mask.values = vals;
+  return mask;
 }
 
 // Turn Playwright's raw .webm into an .mp4, removing the [start,end] second ranges in `cuts`.

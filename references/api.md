@@ -49,6 +49,28 @@ Browser pane
 - `box(locator, label, holdMs=2500)` — red box; `holdMs=0` keeps it until `unbox()`. Works on page or pane elements.
 - `unbox()`, `hideCursor()`.
 
+Real terminal (PTY + xterm.js)
+- `tty(cmd, {display, cwd, env, speed=28, fontSize})` → `Tty`. Types `$ <display ?? cmd>` at a fake prompt
+  (`display: false` skips it), then runs `bash -c cmd` in a pseudo-terminal sized to the pane. The pane shows a real
+  xterm.js terminal: colors, cursor movement, alternate screen, mouse-free TUIs. Only one session at a time.
+  `run`/`type`/`comment`/`print`/`api` switch the pane back to the scripted terminal (`ttyOff()` does it explicitly).
+- `t.waitFor(text|regex, {timeout=30000})` → match. Polls the visible screen, ignoring the typed `$ command` line.
+  Throws with a screen dump on timeout, or if the program exits first.
+- `t.type(text, {speed=60})` sends keystrokes one character at a time. The program echoes them like a real terminal.
+- `t.press(key, times=1, {delay=150})`: `Enter`, `Tab`, `Escape`, `Backspace`, `Delete`, `Up`/`Down`/`Left`/`Right`,
+  `Home`/`End`, `PageUp`/`PageDown`, `Space`, `Ctrl+<letter>`, `Alt+<char>`, or a single character. Arrows follow the
+  terminal's cursor-key mode, so they work in full-screen apps too.
+- `t.screen()` → visible text exactly as rendered. `t.snapshot(label)` logs it to the transcript.
+- `t.highlight(regex, holdMs=2500)` → match count (yellow overlay; `hold=0` keeps it until `s.unbox()`).
+  `t.box(regex, label, holdMs=2500)` draws a red box around the last match and throws if nothing matches.
+- `t.wait({timeout=120000, expectCode})` → exit code (130 = Ctrl+C). Logs the final screen.
+  `t.close()` stops a running program (SIGHUP, then SIGKILL). Any session still running when the take ends is closed.
+- `t.running`, `t.code`, `t.cols`, `t.rows`.
+- Masking: the output stream is masked as it is drawn. It holds back up to (longest secret − 1) characters at chunk
+  edges, which it flushes after 60 ms of quiet. A program that paints a secret in pieces with cursor moves can still
+  show it, so check the transcript's `screen` snapshots, which are deliberately not re-masked.
+- Needs `python3` (`scripts/ptyhost.py`), on Linux or macOS. `TERM=xterm-256color`; override with `env: { TERM_OVERRIDE: '…' }`.
+
 Time
 - `skip(ms, label)` — really waits `ms` (e.g. for a 5-minute alert), shows "⏩ label", cuts the wait.
 - `offCamera(async () => {...}, cardTitle)` — run any async work behind a card; the time is cut. Returns fn's result.

@@ -5,3 +5,4 @@ node_modules/
 *.sheet.png
 evals/.out/
 *.transcript.txt
+__pycache__/
