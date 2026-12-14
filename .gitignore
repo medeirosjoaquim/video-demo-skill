@@ -1,0 +1,7 @@
+node_modules/
+.tmp-*/
+.wait/
+*.raw.webm
+*.sheet.png
+evals/.out/
+*.transcript.txt

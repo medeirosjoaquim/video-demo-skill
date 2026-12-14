@@ -1,0 +1,11 @@
+{
+  "name": "demo-videos",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "setup": "scripts/setup.sh",
+    "test": "node evals/run.mjs",
+    "eval:agent": "node evals/agent/run.mjs"
+  }
+}
