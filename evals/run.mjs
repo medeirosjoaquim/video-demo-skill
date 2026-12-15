@@ -69,7 +69,7 @@ const CASES = [
         ['stderr shown as stderr', /stderr\s+to-stderr/.test(t), ''],
         ['comment + print', /comment\s+# a comment line/.test(t) && /print\s+printed-line/.test(t), ''],
         ['cd/env persist across run()', /stdout\s+\/tmp\s*\n(?:\[[ \d.]+s\] stdout)?\s+hi-from-env/.test(t), ''],
-        ['highlight counts matches (2 and 0)', /hello-eval\/ -> 2 matches/.test(t) && /-> 0 matches/.test(t), ''],
+        ['highlight counts matches (2 and 0)', /hello-eval\/m? -> 2 matches/.test(t) && /-> 0 matches/.test(t), ''],
         ['exit codes logged', (t.match(/exit\s+0/g) || []).length === 3, ''],
       ];
     },

@@ -57,7 +57,8 @@ body.bonly #browser{flex:1} body.bonly #term{display:none}
 setInterval(()=>{document.getElementById('clock').textContent=new Date().toISOString().replace('T',' ').slice(0,19)+' UTC'},200);
 window.esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 window.add=(html)=>{const t=document.getElementById('tout');t.insertAdjacentHTML('beforeend',html);t.scrollTop=t.scrollHeight;
-  while(t.scrollHeight>t.clientHeight+4&&t.firstChild){t.removeChild(t.firstChild)}};
+  while(t.scrollHeight>t.clientHeight+4&&t.firstChild){window.dropped.push(t.firstChild.textContent);if(window.dropped.length>400)window.dropped.shift();t.removeChild(t.firstChild)}};
+window.dropped=[];
 // ---- real terminal (xterm.js), fed by a PTY on the Node side ----
 window.tty={
   open(fs){ if(this.term) this.term.dispose(); document.body.classList.add('ttymode');
@@ -81,6 +82,8 @@ window.tty={
 </script></body></html>`;
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
+// Terminal patterns match one printed line; 'm' lets `$` match at the end of that line (each ends with a newline).
+const lineRe = (re) => (re instanceof RegExp ? (re.flags.includes('m') ? re : new RegExp(re.source, re.flags + 'm')) : new RegExp(re, 'm'));
 const XTERM = {
   'xterm.js': join(HERE, 'node_modules/@xterm/xterm/lib/xterm.js'),
   'xterm.css': join(HERE, 'node_modules/@xterm/xterm/css/xterm.css'),
@@ -269,18 +272,69 @@ class Stage {
   // Highlight every terminal text match of a regex in yellow.
   // Returns how many matches were highlighted (0 = the regex matched nothing on screen; usually a script bug).
   async highlight(re, hold = 0) {
+    re = lineRe(re);
     const n = await this.page.evaluate(({ src, flags }) => { const r = new RegExp(src, flags.replace('g', '')); const t = document.getElementById('tout');
       const walker = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); const hits = []; let n; while ((n = walker.nextNode())) if (r.test(n.textContent)) hits.push(n);
       for (const n of hits) { const m = n.textContent.match(r); const a = n.splitText(m.index); a.splitText(m[0].length); const s = document.createElement('span'); s.className = 'hl'; a.parentNode.replaceChild(s, a); s.appendChild(a); } return hits.length; }, { src: re.source, flags: re.flags });
     this.log('highlight', `${re} -> ${n} match${n === 1 ? '' : 'es'}`);
+    if (!n) { const why = await this._missHint(re); this.log('warn', `highlight ${re} matched nothing${why}`); }
     if (hold) await sleep(hold);
     return n;
+  }
+  // Why a terminal regex matched nothing: was the line printed and then scrolled off the top?
+  async _missHint(re) {
+    const gone = await this.page.evaluate(({ src, flags }) => { const r = new RegExp(src, flags.replace('g', '')); return window.dropped.some((t) => r.test(t)); }, { src: re.source, flags: re.flags });
+    return gone ? ': it was printed but scrolled off the top of the terminal. Print fewer lines (or clearTerm()) before pointing at it'
+      : ': a pattern matches within one printed line, so text that wrapped onto two lines will not match; use a shorter piece of it';
+  }
+  // Zoom the terminal smoothly into the last line matching a regex, hold, then zoom back out.
+  // Works on the scripted terminal and on a tty() session. Throws if nothing matches.
+  async zoom(re, scale = 1.7, hold = 3500) {
+    re = lineRe(re);
+    let b, el;
+    if (this.ttyShown) { const rs = await this.ttySession._rects(re); b = rs[rs.length - 1]; el = '#xt'; }
+    else {
+      el = '#tout';
+      b = await this.page.evaluate(({ src, flags }) => { const r = new RegExp(src, flags.replace('g', '')); const els = [...document.querySelectorAll('#tout span, #tout div')].filter((e) => r.test(e.textContent));
+        const e = els.pop(); if (!e) return null; const x = e.getBoundingClientRect(); return { x: x.x, y: x.y, width: x.width, height: x.height }; }, { src: re.source, flags: re.flags });
+    }
+    if (!b) throw new Error(`zoom ${re} matched nothing on screen${this.ttyShown ? '' : await this._missHint(re)}`);
+    this.log('zoom', `${re} x${scale}`);
+    // Scale the pane's contents inside the pane (which clips), so the zoom never covers the title bar or caption.
+    await this.page.evaluate(({ b, scale, el }) => {
+      const pane = document.querySelector(el); let z;
+      if (el === '#tout') { z = document.createElement('div'); z.id = 'zoomwrap'; while (pane.firstChild) z.appendChild(pane.firstChild); pane.appendChild(z); }
+      else { z = pane.firstElementChild; pane.style.overflow = 'hidden'; }
+      const r = z.getBoundingClientRect(); const x = b.x - r.left;
+      z.style.transition = 'transform 0.7s ease-in-out';
+      // Left-half targets zoom from the left edge so the start of the line stays on screen.
+      z.style.transformOrigin = `${x < r.width / 2 ? 0 : x + b.width / 2}px ${b.y - r.top + b.height / 2}px`;
+      requestAnimationFrame(() => { z.style.transform = `scale(${scale})`; });
+    }, { b, scale, el });
+    await sleep(700 + hold);
+    await this.page.evaluate((el) => { const pane = document.querySelector(el); const z = el === '#tout' ? document.getElementById('zoomwrap') : pane.firstElementChild; z.style.transform = 'none'; }, el);
+    await sleep(800);
+    await this.page.evaluate((el) => { const z = document.getElementById('zoomwrap'); if (el === '#tout' && z) { const p = z.parentNode; while (z.firstChild) p.insertBefore(z.firstChild, z); z.remove(); } }, el);
+    await sleep(800);
+  }
+  // One call per visual cue: optional caption, then highlight / box / zoom on a regex.
+  // kind: 'highlight' (default) | 'box' (needs label) | 'zoom' (highlights the match, then zooms in on it).
+  async cue({ pattern, kind = 'highlight', caption, label, hold, scale } = {}) {
+    const re = pattern instanceof RegExp ? pattern : new RegExp(pattern);
+    if (caption) await this.caption(caption, 1200);
+    const t = this.ttyShown ? this.ttySession : null;
+    // (tty overlays sit outside the zoomed pane, so a tty zoom skips the highlight)
+    if (kind === 'zoom') { if (!t) await this.highlight(re); await this.zoom(re, scale ?? 1.7, hold ?? 3500); await this.unbox(); }
+    else if (kind === 'box') { await (t ? t.box(re, label ?? '', hold ?? 3000) : this.boxTerm(re, label ?? '', hold ?? 3000)); }
+    else { const n = await (t ? t.highlight(re, hold ?? 2500) : this.highlight(re, hold ?? 2500)); if (!n) throw new Error(`cue: highlight ${re} matched nothing on screen`); }
   }
   async clearTerm() { this.log('clear'); await this.page.evaluate(() => { document.getElementById('tout').innerHTML = ''; }); }
   async hideCursor() { await this.page.evaluate(() => { document.getElementById('cursor').style.display = 'none'; }); }
   // Red box around the last terminal line(s) matching a regex.
   async boxTerm(re, label, hold = 2500) {
+    re = lineRe(re);
     const loc = this.page.locator('#tout span, #tout div', { hasText: re }).last();
+    if (!(await loc.count())) throw new Error(`boxTerm ${re} matched nothing on screen${await this._missHint(re)}`);
     await this.box(loc, label, hold);
   }
 
@@ -445,6 +499,9 @@ class Tty {
       if (label) { const l = document.createElement('div'); l.className = 'boxlbl'; l.textContent = label; Object.assign(l.style, { left: b.x - 6 + 'px', top: Math.max(46, b.y - 34) + 'px' }); document.body.appendChild(l); } }, { b, label });
     if (hold) { await sleep(hold); await this.s.unbox(); }
   }
+  // Zoom into the last on-screen match, hold, zoom back out (same as stage.zoom while this session is shown).
+  zoom(re, scale, hold) { return this.s.zoom(re, scale, hold); }
+  cue(c) { return this.s.cue(c); }
   // Stop the program if it is still running (SIGHUP to it, like closing a terminal window).
   async close() {
     if (this.running) { this.proc.kill('SIGTERM'); await Promise.race([this.exited, sleep(3000)]); if (this.running) this.proc.kill('SIGKILL'); await Promise.race([this.exited, sleep(1000)]); }

@@ -35,7 +35,17 @@ Terminal
 - `comment(text)` — grey `# ...` lines, typed. `print(text, cls='o'|'err'|'ok'|'c')` — instant output line.
 - `type(text, cls, speedMs)` — low-level typed line.
 - `highlight(regex, holdMs?)` → number of matches — yellow highlight on every match currently in the terminal. 0 usually means a script bug.
-- `boxTerm(regex, label, holdMs=2500)` — red box around the last terminal line matching.
+- `boxTerm(regex, label, holdMs=2500)` — red box around the last terminal line matching. Throws if nothing matches.
+- `zoom(regex, scale=1.7, holdMs=3500)` — smoothly zooms the terminal into the last line matching, holds, zooms back
+  out (about 1.5 s of motion plus `holdMs`). The zoom stays inside the pane. Targets in the left half zoom from the
+  left edge, so the start of the line stays on screen. Works on the scripted terminal and on a shown `tty()` session.
+- `cue({pattern, kind='highlight'|'box'|'zoom', caption?, label?, hold?, scale?})` — one call per visual cue: sets
+  the caption (if given), then highlights, boxes (`label`) or zooms. A zoom cue highlights the match first (scripted
+  terminal only). Throws if the pattern matches nothing, so a broken cue fails the take.
+- **Matching rules for highlight, boxTerm, zoom and cue:** a pattern matches within one printed line; `$` matches the
+  end of that line (patterns get the `m` flag). Text that wrapped onto two screen lines won't match: point at a
+  shorter piece. Output taller than the pane pushes the top lines off; a pattern that only matches a line that
+  scrolled off fails with an error saying so. Print fewer lines, or `clearTerm()` first.
 - `api(label, body, holdMs=5000, heading='API')` — a framed block for data fetched off camera (masked).
 - `clearTerm()`, `cd(dir)`, `s.env.KEY = value` (persist across `run()` calls).
 
@@ -63,6 +73,7 @@ Real terminal (PTY + xterm.js)
 - `t.screen()` → visible text exactly as rendered. `t.snapshot(label)` logs it to the transcript.
 - `t.highlight(regex, holdMs=2500)` → match count (yellow overlay; `hold=0` keeps it until `s.unbox()`).
   `t.box(regex, label, holdMs=2500)` draws a red box around the last match and throws if nothing matches.
+- `t.zoom(regex, scale=1.7, holdMs=3500)` and `t.cue({...})`: same as the stage's `zoom` and `cue`, on this session.
 - `t.wait({timeout=120000, expectCode})` → exit code (130 = Ctrl+C). Logs the final screen.
   `t.close()` stops a running program (SIGHUP, then SIGKILL). Any session still running when the take ends is closed.
 - `t.running`, `t.code`, `t.cols`, `t.rows`.

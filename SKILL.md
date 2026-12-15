@@ -70,8 +70,33 @@ await t.press('Ctrl+C'); await t.wait();                        // exit code; lo
 await s.run('git diff --stat');                                 // back to the scripted terminal automatically
 ```
 
-Full method list (`run`, `type`, `comment`, `print`, `highlight`, `boxTerm`, `api`, `open`, `click`, `fill`, `box`,
-`skip`, `offCamera`, `waitFor`, …) and all options: **`references/api.md`**. Working examples: `examples/`.
+Full method list (`run`, `type`, `comment`, `print`, `highlight`, `boxTerm`, `zoom`, `cue`, `api`, `open`, `click`,
+`fill`, `box`, `skip`, `offCamera`, `waitFor`, …) and all options: **`references/api.md`**. Working examples: `examples/`.
+
+### Visual cues: point at what matters
+
+After the output that proves the point, add a cue on the key line: a caption saying why it matters, plus a
+highlight, a red box or a zoom. `s.cue()` does both in one call (also `t.cue()` in a `tty()` session):
+
+```js
+await s.cue({ pattern: /^Result: HOLD$/, kind: 'zoom', caption: 'The verdict first', scale: 2 });
+await s.cue({ pattern: /B1 Scope contradiction/, kind: 'box', label: 'The HOLD trigger', caption: 'The row behind it' });
+await s.cue({ pattern: /not verified/, caption: 'Unreadable sources are marked, never assumed' });
+```
+
+- Use a **zoom** for the one headline result, a **box** for the cause or trigger, and **highlights** for supporting
+  lines. Two to five cues per screen of output is plenty.
+- Patterns match within one printed line (`$` = end of that line). Point at a short, unique piece of text: wrapped
+  text and lines that scrolled off the top don't match, and the error says which.
+- A cue that matches nothing throws, so the take fails instead of shipping a video with a missing cue.
+- Example: `examples/cues-demo.mjs`.
+
+### Agent CLIs (Copilot, Claude Code, …): record first, replay later
+
+Filming an agent live shows minutes of thinking and noisy tool calls. For long agent runs it is better to run the
+agent headless first, then replay the steps worth showing from its session log on this stage, with `print()`,
+`clearTerm()` and cues. Nothing is invented: the replay shows the recorded prompt, tool calls and answer. If this
+project has `copilot-traces/` (a trace reader and replayer for Copilot CLI sessions built on this skill), use it.
 
 ## 3. Look at every take before calling it done
 
