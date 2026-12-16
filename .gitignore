@@ -6,3 +6,5 @@ node_modules/
 evals/.out/
 *.transcript.txt
 __pycache__/
+.venv/
+.deepeval/

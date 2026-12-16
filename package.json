@@ -6,6 +6,7 @@
   "scripts": {
     "setup": "scripts/setup.sh",
     "test": "node evals/run.mjs",
-    "eval:agent": "node evals/agent/run.mjs"
+    "eval:agent": "node evals/agent/run.mjs",
+    "eval:judge": "uv run evals/deepeval/judge.py"
   }
 }
