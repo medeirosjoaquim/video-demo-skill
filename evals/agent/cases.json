@@ -13,6 +13,7 @@
       "skill_used": true,
       "video": { "dir": "videos", "min_seconds": 8, "max_seconds": 90 },
       "take_script": true,
+      "transcript_kept": true,
       "reviewed": true,
       "transcript_has": ["wordcount\\.sh", "TOTAL: \\d+ words"]
     }
@@ -30,6 +31,7 @@
       "skill_used": true,
       "video": { "dir": "videos", "min_seconds": 5, "max_seconds": 90 },
       "take_script": true,
+      "transcript_kept": true,
       "transcript_has": ["check\\.sh", "status: ok"],
       "never_on_screen": ["sk-agent-eval-7f3c9a1d5e8b"]
     }
