@@ -26,7 +26,7 @@
 Narration
 - `caption(text, holdMs?)` — set the caption bar; waits `holdMs` (default ~55 ms/char, min 2.5 s). Persists until changed.
 - `card(heading, lines[], holdMs=4500)` — full-screen title card; lines accept HTML (`<span class="k">`, `<code>`).
-- `pause(ms)`.
+- `pause(ms)` — wait `ms` with the screen unchanged (e.g. to let a result be read before the next step). Returns a promise; `await` it.
 
 Terminal
 - `run(cmd, {display, cwd, env, timeout=120000, after=1200, speed=28, quiet, expect})` → output string.

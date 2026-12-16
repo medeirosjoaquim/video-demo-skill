@@ -72,6 +72,8 @@ await s.run('git diff --stat');                                 // back to the s
 
 Full method list (`run`, `type`, `comment`, `print`, `highlight`, `boxTerm`, `zoom`, `cue`, `api`, `open`, `click`,
 `fill`, `box`, `skip`, `offCamera`, `waitFor`, …) and all options: **`references/api.md`**. Working examples: `examples/`.
+Every method listed there exists: call it plainly. If you are unsure of a name, look it up instead of hedging with
+`s.something?.()` — a hedged call on a method that doesn't exist is a silent no-op, and the video just misses the step.
 
 ### Visual cues: point at what matters
 
@@ -106,7 +108,7 @@ project has `copilot-traces/` (a trace reader and replayer for Copilot CLI sessi
 
 For a text check, record with `{ transcript: true }` (or `DEMO_TRANSCRIPT=1`): `<name>.transcript.txt` lists
 everything that went on screen, including `tty()` screen snapshots as rendered. Grep it for secrets and for the output
-the take claims to show.
+the take claims to show. Keep it next to the video when you tidy up: it is the evidence of what the video shows.
 
 Read the PNG. Check: text readable, highlights and boxes on the right thing, no secret visible, no stale caption,
 cut points clean, nothing stuck (a long run of identical frames = a stall). For a specific moment:
